@@ -61,6 +61,15 @@ public class SimpleFieldMapping implements FieldMapping {
 			if (value instanceof java.sql.Time && (f.getType().equals(LocalTime.class))) {
 				value = ((java.sql.Time)value).toLocalTime();
 			}
+			if (value instanceof LocalDateTime && (f.getType().equals(java.util.Date.class) || f.getType().equals(Timestamp.class))) {
+				value = Timestamp.valueOf((LocalDateTime)value);
+			}
+			if (value instanceof LocalDate && (f.getType().equals(java.util.Date.class) || f.getType().equals(Date.class))) {
+				value = Date.valueOf((LocalDate)value);
+			}
+			if (value instanceof LocalTime && (f.getType().equals(java.util.Date.class) || f.getType().equals(java.sql.Time.class))) {
+				value = java.sql.Time.valueOf((LocalTime)value);
+			}
 			if (value instanceof Blob && f.getType().equals(byte[].class)) {
 				Blob blob = (Blob) value;
 				value = blob.getBytes(1, (int) blob.length());
