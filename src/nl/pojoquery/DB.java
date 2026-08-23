@@ -217,7 +217,13 @@ public class DB {
 					success = true;
 					ResultSet keysResult = stmt.getGeneratedKeys();
 					if (keysResult != null && keysResult.next()) {
-						return (T) keysResult.getObject(1);
+						Object key = keysResult.getObject(1);
+						// Connector/J 8 returns BigInteger here where 5.1 returned Long,
+						// which breaks the implicit cast at every call site
+						if (key instanceof java.math.BigInteger) {
+							key = ((java.math.BigInteger) key).longValue();
+						}
+						return (T) key;
 					} else {
 						return null;
 					}

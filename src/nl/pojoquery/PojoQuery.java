@@ -336,6 +336,22 @@ public class PojoQuery<T> {
 							if (val instanceof Integer && (Boolean.class.isAssignableFrom(f.getType()) || Boolean.TYPE.equals(f.getType()))) {
 								val = ((Integer) val != 0);
 							}
+							// Connector/J 8 returns java.time types from getObject() where 5.1 returned java.sql ones
+							if (val instanceof java.time.LocalDateTime
+									&& (java.util.Date.class.equals(f.getType()) || java.sql.Timestamp.class.equals(f.getType()))) {
+								val = java.sql.Timestamp.valueOf((java.time.LocalDateTime) val);
+							}
+							if (val instanceof java.time.LocalDate
+									&& (java.util.Date.class.equals(f.getType()) || java.sql.Date.class.equals(f.getType()))) {
+								val = java.sql.Date.valueOf((java.time.LocalDate) val);
+							}
+							if (val instanceof java.time.LocalTime
+									&& (java.util.Date.class.equals(f.getType()) || java.sql.Time.class.equals(f.getType()))) {
+								val = java.sql.Time.valueOf((java.time.LocalTime) val);
+							}
+							if (val instanceof Number && !f.getType().isInstance(val)) {
+								val = toFieldNumber((Number) val, f.getType());
+							}
 							f.set(instance, val);
 						}
 					} else {
@@ -1059,13 +1075,37 @@ public class PojoQuery<T> {
 		return idFields.get(0);
 	}
 
+	private static Object toFieldNumber(Number value, Class<?> type) {
+		if (Long.class.equals(type) || Long.TYPE.equals(type)) {
+			return value.longValue();
+		}
+		if (Integer.class.equals(type) || Integer.TYPE.equals(type)) {
+			return value.intValue();
+		}
+		if (Short.class.equals(type) || Short.TYPE.equals(type)) {
+			return value.shortValue();
+		}
+		if (Double.class.equals(type) || Double.TYPE.equals(type)) {
+			return value.doubleValue();
+		}
+		if (Float.class.equals(type) || Float.TYPE.equals(type)) {
+			return value.floatValue();
+		}
+		return value;
+	}
+
 	private static <PK> void applyGeneratedId(Object o, PK ids) {
 		List<Field> idFields = determineIdFields(o.getClass());
 		if (ids != null && idFields.size() == 1) {
 			Field idField = idFields.get(0);
 			idField.setAccessible(true);
 			try {
-				idField.set(o, ids);
+				// Connector/J 8 hands back generated keys as BigInteger
+				Object idValue = ids;
+				if (idValue instanceof Number && !idField.getType().isInstance(idValue)) {
+					idValue = toFieldNumber((Number) idValue, idField.getType());
+				}
+				idField.set(o, idValue);
 			} catch (IllegalArgumentException e) {
 				throw new MappingException("Could not set Id field value " + idField, e);
 			} catch (IllegalAccessException e) {
